@@ -1,0 +1,19 @@
+{
+  "name": "telegram-read-console",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "validate": "node scripts/validate-artifact.mjs",
+    "test": "node scripts/build.mjs --mock && node scripts/build.mjs --test && node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4",
+    "telegram": "2.26.22"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.10",
+    "drizzle-orm": "0.45.1",
+    "esbuild": "0.27.3"
+  }
+}
