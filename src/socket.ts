@@ -1,4 +1,4 @@
-import {Buffer} from "buffer/";
+import {Buffer} from "buffer";
 import {openSocket} from "./transport.ts";
 
 // One stream per request. GramJS sees only the approved TLS upgrade transport.

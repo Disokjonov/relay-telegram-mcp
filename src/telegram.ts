@@ -1,5 +1,5 @@
 import bigInt from "big-integer";
-import {Buffer} from "buffer/";
+import {Buffer} from "buffer";
 import {Api} from "telegram/tl";
 import {LAYER} from "telegram/tl/AllTLObjects";
 import {computeCheck} from "telegram/Password";
@@ -69,7 +69,7 @@ async function connectSession(env:Secrets,dc:number,saved:string|undefined,updat
     return await run(invoke,()=>session.save());
   } finally {await sender.disconnect();}
 }
-async function withSession(env:Secrets,run:(invoke:(req:any)=>Promise<any>)=>Promise<any>) {
+export async function withSession(env:Secrets,run:(invoke:(req:any)=>Promise<any>)=>Promise<any>) {
   if(!env.TG_SESSION) throw new Error("Session missing");
   return limited(signal=>connectSession(env,sessionDc(env),env.TG_SESSION,false,signal,run));
 }
@@ -111,7 +111,7 @@ export async function qrLogin(env:Secrets,state:LoginState,password?:string) {
     throw new Error("Too many data center migrations");
   },14000);
 }
-function peerKey(peer:any) {
+export function peerKey(peer:any) {
   if(peer.userId) return "user:"+peer.userId;
   if(peer.chatId) return "group:"+peer.chatId;
   if(peer.channelId) return "channel:"+peer.channelId;
@@ -147,9 +147,13 @@ async function resolveGrants(invoke:(req:any)=>Promise<any>,allowed:Set<string>)
       offsetId=last.top;offsetDate=msg.date;offsetPeer=last.input;
     }
 
-  return Object.fromEntries([...found].map(([id,d])=>[id,d.input.className==="InputPeerSelf"?"self":String(d.input.accessHash??"0")]));
+  return Object.fromEntries([...found].map(([id,d])=>[id,peerReference(d.input)]));
 }
-function inputPeer(id:string,hash:string){
+function peerReference(input:Api.InputPeerSelf|Api.InputPeerUser|Api.InputPeerChat|Api.InputPeerChannel){
+  if(input.className==="InputPeerSelf")return "self";
+  return "accessHash" in input?String(input.accessHash??"0"):"0";
+}
+export function inputPeer(id:string,hash:string){
   const [type,n]=id.split(":");
   if (type==="user" && hash==="self") return new Api.InputPeerSelf();
   if (!/^-?\d+$/.test(hash)) throw new Error("Invalid peer reference");
@@ -173,8 +177,9 @@ export async function dispatchRead(invoke:(req:any)=>Promise<any>,name:string,ar
       for(const item of raw.dialogs??[]){
         if(!item.peer || item.className==="DialogFolder")continue;
         const d=dialogData(item.peer,raw);if(!d)continue;
-        rows.push({...d.info,ref:d.input.className==="InputPeerSelf"?"self":String(d.input.accessHash??"0")});
+        rows.push({...d.info,ref:peerReference(d.input)});
         const msg=raw.messages.find((m:any)=>m.id===item.topMessage && m.peerId && peerKey(m.peerId)===d.info.chat_id);
+        if(args.inbox)Object.assign(rows.at(-1)!,{top:item.topMessage,date:msg?.date || 0});
         if(msg?.date)next=[folder,d.info.chat_id,item.topMessage,msg.date].join(".");
       }
       if(pinned){
@@ -190,7 +195,7 @@ export async function dispatchRead(invoke:(req:any)=>Promise<any>,name:string,ar
       const raw=await invoke(new Api.messages.GetDialogs({offsetPeer:new Api.InputPeerEmpty(),offsetId:0,offsetDate:0,limit:100,hash:zero}));
       return (raw.dialogs??[]).flatMap((item:any)=>{
         const d=item.peer && dialogData(item.peer,raw);
-        return d?[{...d.info,ref:d.input.className==="InputPeerSelf"?"self":String(d.input.accessHash??"0")}]:[];
+        return d?[{...d.info,ref:peerReference(d.input)}]:[];
       });
     }
     if(name==="resolve") return resolveGrants(invoke,allowed);
@@ -220,6 +225,6 @@ export async function sessionFingerprint(env:Secrets){
       bytes=session.authKey?.getKey();
       if(bytes?.length!==256)return "";
     }catch{return "";}
-    const b=await crypto.subtle.digest("SHA-256",bytes);
+    const b=await crypto.subtle.digest("SHA-256",new Uint8Array(bytes));
     return [...new Uint8Array(b)].map(n=>n.toString(16).padStart(2,"0")).join("");
   }

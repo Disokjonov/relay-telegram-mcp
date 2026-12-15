@@ -1,4 +1,4 @@
-# Relay · Telegram read-only MCP
+# Relay · Telegram MCP va shaxsiy yordamchi
 
 Relay AI agentga Telegram’dagi o‘zingiz ruxsat bergan chatlarni o‘qish imkonini beradi. Har bir foydalanuvchi o‘z ChatGPT akkauntida alohida **private Site** yaratadi. GitHub havolasini ulashish orqali boshqa odamga sizning Telegram sessiyangiz yoki chatlaringizga kirish huquqi berilmaydi.
 
@@ -27,8 +27,21 @@ Agentga GitHub kodini o‘qish, Node.js 24 bilan test ishlatish va sizning nomin
 | telegram_get_chat_info | Bitta ruxsatli chat haqida ma’lumot |
 | telegram_get_history | Bitta ruxsatli chatdagi so‘nggi xabarlar |
 | telegram_search_messages | Bitta ruxsatli chat ichida matn qidirish |
+| telegram_inbox_tick | Botdagi qarorlarni olish yoki yangi xabarlarning navbatdagi qismini tekshirish |
 
-Relay orqali xabar yuborish, tahrirlash va o‘chirish vositalari mavjud emas. Telegram sessiyasining o‘zi akkauntga kirish kaliti hisoblanadi. Relay o‘qish chegarasini serverda qo‘llaydi. AI’ga qaytarilgan xabar matni o‘sha AI suhbati kontekstiga kiradi. Chat nomlari va xabarlar ishonchsiz tashqi ma’lumot sifatida belgilangan.
+Agentga istalgan manzilga matn jo‘natadigan MCP vositasi berilmaydi. Faqat yoqilgan yordamchi botda tasdiqlangan matnni asl xabarga javob sifatida yubora oladi. Telegram sessiyasining o‘zi akkauntga kirish kaliti hisoblanadi. Relay o‘qish chegarasini serverda qo‘llaydi. AI’ga qaytarilgan xabar matni o‘sha AI suhbati kontekstiga kiradi. Chat nomlari va xabarlar ishonchsiz tashqi ma’lumot sifatida belgilangan.
+
+## Shaxsiy yordamchi
+
+1. Alohida Telegram botini yarating, unga shaxsiy chatda **/start** yuboring. Texnik sozlamalar [AGENTS.md](AGENTS.md) ichida. Bot tokenini hech kimga yubormang.
+2. **Barcha chatlar** ruxsatini tanlang. Panelda **Telegram yordamchisi** bo‘limini ochib alohida yoqing. Chat ruxsatlari o‘zgarsa yordamchi to‘xtaydi. Uni qayta yoqish eski qoralamalarni bekor qiladi.
+3. Yordamchi yoqilgandan keyin kelgan matn va izohlarni ko‘radi. Ism, foydalanuvchi nomi, ishga oid iboralar, savollar, o‘zgarishlar va yaqinda yozgan javoblaringizni hisobga oladi. Arxiv va yangi chatlar ham tekshiriladi. Maxfiy chatlar, Saved Messages, yordamchi botning o‘zi, Telegram xizmat kodi chati, himoyalangan yoki vaqtinchalik xabarlar hamda ovozli xabar mazmuni kirmaydi.
+4. Mahalliy qoidalar ayrim xabarlarni o‘tkazib yuborishi yoki ortiqcha ogohlantirishi mumkin. AI alohida ruxsatli chatlarda tegsiz so‘rovlarni ham tahlil qiladi. Javob uchun faqat o‘sha chatga kiritilgan faktlar va shu suhbatdagi oldingi javoblaringizdan foydalanadi. Ma’lumot yetmasa **Javob yozish** tugmasi chiqadi. AI xato qilishi mumkin. Matn va manzilni tekshiring.
+5. Botdan kelgan xabarda **Tasdiqlab yuborish**, **Tahrirlash** yoki **O‘tkazib yuborish**ni tanlang. Tahrirlashda bot savoliga reply qilib yangi matnni yozing. Yangi qoralamani yana tasdiqlash kerak. Tasdiq 24 soat amal qiladi. O‘tkazib yuborsangiz o‘zingiz javob berishingiz mumkin.
+
+**Ishlash vaqti.** Tekshiruv va tugma bosish natijasi navbatdagi `telegram_inbox_tick` chaqiruvida ishlanadi. Avtomatik ishlashi uchun alohida davriy ish kerak. Ishga tushirish yoki GitHub’ga kod joylash jadvalni yaratmaydi. Xabar ko‘p bo‘lsa kechikish mumkin. Avvalgi xabarga keyin kiritilgan tahrir alohida yangi voqea sifatida kuzatilmaydi.
+
+**Maxfiylik.** Botga yuborilgan nusxalar shaxsiy bot chatida qoladi. Ruxsatli AI tahlili yoqilsa, belgilangan vaqt oralig‘idagi suhbat matnlari va shu chat uchun faktlar OpenAI API’ga yuboriladi. AI ruxsati bo‘lmagan chatga yordamchining mahalliy qoidalari qo‘llanadi. Bu tanlov MCP orqali o‘zingiz alohida so‘ragan o‘qishlarga taalluqli emas.
 
 ## Saqlash va uzish
 
