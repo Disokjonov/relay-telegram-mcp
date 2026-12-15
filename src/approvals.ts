@@ -1,9 +1,10 @@
+import {answerQuestion} from "./questions.ts";
 import type {Store} from "./db.ts";
 import {seal,unseal} from "./vault.ts";
 import {safeDraft,type Decision,type Source} from "./triage.ts";
 import {sendApproved,unchanged,type Invoke} from "./inbox-telegram.ts";
 
-export type Context={store:Store; invoke:Invoke; owner:string; prefix:string; signal:AbortSignal; check:()=>Promise<void>};
+export type Context={since:number; store:Store; invoke:Invoke; owner:string; prefix:string; signal:AbortSignal; check:()=>Promise<void>};
 type Card={source:Source; decision:Decision; nonce:string; expires:number; version:number;
   preview:number; prompt:number; text:string};
 const privateOwner=(c:Context,m:any)=>m?.chat?.type==="private" && String(m.chat.id)===c.owner;
@@ -71,6 +72,20 @@ export async function offer(c:Context,s:Source,d:Decision){
 async function handle(c:Context,u:any){
   const cb=u.callback_query,m=cb?.message ?? u.message;
   if(!privateOwner(c,m) || String((cb || m).from?.id)!==c.owner)return;
+  // A standalone owner question has no transition into the approval flow.
+  // Replies to editing prompts must keep their existing version/ID checks.
+  if(!cb && !m.reply_to_message){
+    if(!m.text?.trim() || m.forward_origin || m.via_bot || m.is_automatic_forward ||
+      !Number.isSafeInteger(m.date) || m.date<c.since)return;
+    let answer:string;
+    try{answer=await answerQuestion(c,m.text.trim(),m.date);}
+    catch{
+      await c.check();
+      answer="Chatni tekshirib bo‘lmadi. Birozdan so‘ng qayta urinib ko‘ring.";
+    }
+    await notify(c,answer,{reply_parameters:{message_id:m.message_id,allow_sending_without_reply:true}});
+    return "question";
+  }
   if(cb && String(m.from?.id)!==botId(c))return;
   if(!cb && String(m.reply_to_message?.from?.id)!==botId(c))return;
   const match=cb?/^(send|edit|skip)\.([a-f0-9]{32})\.(\d+)$/.exec(cb.data):
@@ -137,11 +152,18 @@ export async function poll(c:Context){
   const last=JSON.parse(await c.store.get(key)||"null");
   const offset=last && Date.now()-last.at<6*86400000?last.offset:0;
   const updates=await bot(c,"getUpdates",{offset,timeout:0,limit:5,allowed_updates:["message","callback_query"]});
+  let handled=0;
   for(const u of updates){
     if(!Number.isSafeInteger(u.update_id) || u.update_id<offset)continue;
-    await handle(c,u);
+    // Reserve a fresh request budget for expensive lookups. Unprocessed
+    // updates stay on Telegram until we acknowledge their specific offsets.
+    if(handled && u.message?.text && !u.message.reply_to_message &&
+      privateOwner(c,u.message) && String(u.message.from?.id)===c.owner)break;
+    const outcome=await handle(c,u);
     await c.check();
     await c.store.set(key,JSON.stringify({offset:u.update_id+1,at:Date.now()})).run();
+    handled++;
+    if(outcome==="question")break;
   }
-  return updates.length;
+  return handled;
 }

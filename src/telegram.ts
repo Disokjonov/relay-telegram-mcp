@@ -69,9 +69,9 @@ async function connectSession(env:Secrets,dc:number,saved:string|undefined,updat
     return await run(invoke,()=>session.save());
   } finally {await sender.disconnect();}
 }
-export async function withSession(env:Secrets,run:(invoke:(req:any)=>Promise<any>)=>Promise<any>) {
+export async function withSession(env:Secrets,run:(invoke:(req:any)=>Promise<any>)=>Promise<any>,timeout=budget) {
   if(!env.TG_SESSION) throw new Error("Session missing");
-  return limited(signal=>connectSession(env,sessionDc(env),env.TG_SESSION,false,signal,run));
+  return limited(signal=>connectSession(env,sessionDc(env),env.TG_SESSION,false,signal,run),timeout);
 }
 export type LoginState={dc:number; session?:string; importToken?:string; password?:boolean};
 export async function qrLogin(env:Secrets,state:LoginState,password?:string) {
@@ -212,10 +212,21 @@ export async function dispatchRead(invoke:(req:any)=>Promise<any>,name:string,ar
     if(!allowed.has(args.chat_id) || !Object.hasOwn(refs,args.chat_id))throw new Error("Chat reference unavailable");
     if(name!=="telegram_get_history" && name!=="telegram_search_messages")throw new Error("Unknown read operation");
     const options={peer:inputPeer(args.chat_id,refs[args.chat_id]),offsetId:args.before_id??0,addOffset:0,limit:args.limit??20,maxId:0,minId:0,hash:zero};
-    const req=name==="telegram_get_history"?new Api.messages.GetHistory({...options,offsetDate:0}):new Api.messages.Search({...options,q:args.query,filter:new Api.InputMessagesFilterEmpty(),minDate:0,maxDate:0});
+    // Only the private question path supplies a date window. The public MCP
+    // argument validator rejects these internal fields.
+    const window=args.questionWindow;
+    const req=name==="telegram_get_history"?new Api.messages.GetHistory({...options,offsetDate:window?.until??0}):new Api.messages.Search({...options,q:args.query,filter:new Api.InputMessagesFilterEmpty(),minDate:window?.from?window.from-1:0,maxDate:window?.until??0});
     const batch=await invoke(req);
-    return batch.messages.filter((m:any)=>m.className==="Message" && m.peerId && peerKey(m.peerId)===args.chat_id)
-      .map((m:any)=>({id:m.id,date:m.date,text:String(m.message??"").slice(0,4096)}));
+    const messages=batch.messages.filter((m:any)=>m.className==="Message" && m.peerId && peerKey(m.peerId)===args.chat_id);
+    if(window){
+      return messages.filter((m:any)=>!m.noforwards && !m.ttlPeriod && m.date>=window.from &&
+        (!window.until || m.date<window.until) && m.message?.trim()).map((m:any)=>{
+          const user=batch.users?.find((u:any)=>String(u.id)===String((m.fromId||m.peerId).userId));
+          const name=[user?.firstName,user?.lastName].filter(Boolean).join(" ");
+          return {id:m.id,date:m.date,text:m.message.slice(0,4096),author:m.out?"Siz":name || "",replyTo:m.replyTo?.replyToMsgId || 0};
+        });
+    }
+    return messages.map((m:any)=>({id:m.id,date:m.date,text:String(m.message??"").slice(0,4096)}));
 }
 export async function sessionFingerprint(env:Secrets){
     if(!env.TG_SESSION) return "";

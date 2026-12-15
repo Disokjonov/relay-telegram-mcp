@@ -27,7 +27,7 @@ Agentga GitHub kodini o‘qish, Node.js 24 bilan test ishlatish va sizning nomin
 | telegram_get_chat_info | Bitta ruxsatli chat haqida ma’lumot |
 | telegram_get_history | Bitta ruxsatli chatdagi so‘nggi xabarlar |
 | telegram_search_messages | Bitta ruxsatli chat ichida matn qidirish |
-| telegram_inbox_tick | Botdagi qarorlarni olish yoki yangi xabarlarning navbatdagi qismini tekshirish |
+| telegram_inbox_tick | Botdagi savol va tasdiqlarni olish yoki yangi xabarlarning navbatdagi qismini tekshirish |
 
 Agentga istalgan manzilga matn jo‘natadigan MCP vositasi berilmaydi. Faqat yoqilgan yordamchi botda tasdiqlangan matnni asl xabarga javob sifatida yubora oladi. Telegram sessiyasining o‘zi akkauntga kirish kaliti hisoblanadi. Relay o‘qish chegarasini serverda qo‘llaydi. AI’ga qaytarilgan xabar matni o‘sha AI suhbati kontekstiga kiradi. Chat nomlari va xabarlar ishonchsiz tashqi ma’lumot sifatida belgilangan.
 
@@ -38,6 +38,16 @@ Agentga istalgan manzilga matn jo‘natadigan MCP vositasi berilmaydi. Faqat yoq
 3. Yordamchi yoqilgandan keyin kelgan matn va izohlarni ko‘radi. Ism, foydalanuvchi nomi, ishga oid iboralar, savollar, o‘zgarishlar va yaqinda yozgan javoblaringizni hisobga oladi. Arxiv va yangi chatlar ham tekshiriladi. Maxfiy chatlar, Saved Messages, yordamchi botning o‘zi, Telegram xizmat kodi chati, himoyalangan yoki vaqtinchalik xabarlar hamda ovozli xabar mazmuni kirmaydi.
 4. Mahalliy qoidalar ayrim xabarlarni o‘tkazib yuborishi yoki ortiqcha ogohlantirishi mumkin. AI alohida ruxsatli chatlarda tegsiz so‘rovlarni ham tahlil qiladi. Javob uchun faqat o‘sha chatga kiritilgan faktlar va shu suhbatdagi oldingi javoblaringizdan foydalanadi. Ma’lumot yetmasa **Javob yozish** tugmasi chiqadi. AI xato qilishi mumkin. Matn va manzilni tekshiring.
 5. Botdan kelgan xabarda **Tasdiqlab yuborish**, **Tahrirlash** yoki **O‘tkazib yuborish**ni tanlang. Tahrirlashda bot savoliga reply qilib yangi matnni yozing. Yangi qoralamani yana tasdiqlash kerak. Tasdiq 24 soat amal qiladi. O‘tkazib yuborsangiz o‘zingiz javob berishingiz mumkin.
+
+### Botga chat haqida savol berish
+
+Yordamchi yoqilgach, botning shaxsiy chatiga yangi matnli xabar yozing. Guruhga hech narsa yuborilmaydi. Masalan, «Marketing guruhida kecha reklama bo‘yicha nimaga kelishdik?» deb so‘rang. Bot chatni topadi, suhbat tarixi va qidiruv natijalarini tekshiradi. Manbalarda mahalliy vaqt, mavjud bo‘lsa muallif va asl matndan parcha ko‘rsatiladi. Superguruh yoki kanal uchun xabar havolasi, boshqa chatlar uchun xabar raqami beriladi.
+
+- Bir safar bitta chatni ko‘rsating. Nomlar bir xil bo‘lsa, bot bergan ID bilan qayta so‘rang. Masalan, `/ask group:123 | Kecha kim javob berdi?`
+- Chat nomini ajratib yozish uchun `/ask Marketing | Oxirgi 7 kun ichida narx o‘zgardimi?` shaklidan foydalaning. Oddiy xabarda ham so‘rash mumkin. `/help` qisqa yo‘riqnomani ko‘rsatadi.
+- «Bugun», «kecha», «oxirgi 7 kun» yoki bitta `YYYY-MM-DD` sanasi Toshkent vaqti bo‘yicha talqin qilinadi. So‘rovda sana bo‘lmasa so‘nggi xabarlar va mavzu bo‘yicha qidiruv ishlatiladi. Qidiruv cheklangan. Topilmagan javob suhbatda umuman yo‘q degani emas.
+- AI ruxsati bor chatda savol va ruxsatli davrdagi matnlar tahlil qilinadi. Manba raqami va iqtibos asl xabarga mos kelmasa yoki AI mavjud bo‘lmasa, bot topilgan matn parchalarini ko‘rsatadi. Muhim qarorni asl yozishma bilan solishtiring.
+- Tahrirlash so‘roviga reply qilib yozilgan matn qoralama hisoblanadi. Mustaqil savolni yangi xabar sifatida yuboring. Savol yoki unga berilgan javob hech qachon qoralamani tasdiqlamaydi.
 
 **Ishlash vaqti.** Tekshiruv va tugma bosish natijasi navbatdagi `telegram_inbox_tick` chaqiruvida ishlanadi. Avtomatik ishlashi uchun alohida davriy ish kerak. Ishga tushirish yoki GitHub’ga kod joylash jadvalni yaratmaydi. Xabar ko‘p bo‘lsa kechikish mumkin. Avvalgi xabarga keyin kiritilgan tahrir alohida yangi voqea sifatida kuzatilmaydi.
 

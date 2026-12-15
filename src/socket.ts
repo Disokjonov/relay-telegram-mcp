@@ -6,7 +6,7 @@ export function socketClass(signal: AbortSignal) {
   return class WorkerSocket {
     private ws: any;
     private closed = false;
-    private bytes = Buffer.alloc(0);
+    private bytes: Uint8Array = Buffer.alloc(0);
     private wake?: () => void;
     async connect(port:number, host:string, test:boolean) {
       if (test || port !== 443 || signal.aborted) throw new Error("Transport denied");

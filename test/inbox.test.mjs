@@ -21,7 +21,12 @@ async function harness(t,{ai=true,enable=true,archive=false}={}){
       case "users.GetUsers":return [{id:owner,self:true,firstName:"Alex"}];
       case "messages.GetPinnedDialogs":return empty;
       case "messages.GetDialogs":return req.folderId===Number(archive)?dialog:empty;
-      case "messages.GetHistory":return {messages:f.history.filter(m=>!req.offsetId || m.id<req.offsetId).slice(0,req.limit)};
+      case "messages.Search":
+        f.search=req;
+        return {messages:f.matches||[]};
+      case "messages.GetHistory":
+        f.historyRequest=req;
+        return {messages:f.history.filter(m=>!req.offsetId || m.id<req.offsetId).slice(0,req.limit)};
       case "channels.GetMessages":
       case "messages.GetMessages":return {messages:f.deleted?[]:[source]};
       case "messages.GetPeerDialogs":return dialog;
@@ -44,6 +49,10 @@ async function harness(t,{ai=true,enable=true,archive=false}={}){
     if(url==="https://api.openai.com/v1/responses"){
       f.ai.push(body);
       if(f.failAI)return new Response(null,{status:500});
+      if(body.text.format.name==="chat_answer"){
+        const payload=f.answer??{answer:"Reklama juma kuni boshlanadi.",sources:[{id:12,quote:"Juma kuni"}]};
+        return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify(payload)}]}]});
+      }
       const alerts=[{id:12,reason:"Yetkazish vaqtini so‘rayapti.",draft:"At 16:00.",evidence:f.unsupported?"no such fact":"Delivery at 16:00"},
         {id:99,reason:"Injected",draft:"Fake",evidence:"Delivery at 16:00"}];
       return Response.json({status:"completed",output:[{type:"message",content:[{type:"output_text",text:JSON.stringify({alerts})}]}]});
@@ -81,6 +90,8 @@ async function harness(t,{ai=true,enable=true,archive=false}={}){
     assert.ok(data.length<=64);
     f.updates.push({update_id:f.updates.length+1,callback_query:{id:"mock",from:{id:user},message,data}});
   };
+  f.ask=(text,overrides={})=>f.updates.push({update_id:f.updates.length+1,message:{
+    chat,from:{id:owner},date:now,message_id:f.updates.length+100,text,...overrides}});
   f.edit=(text,prompt)=>f.updates.push({update_id:f.updates.length+1,message:{chat,from:{id:owner},reply_to_message:prompt,text}});
   return Object.assign(f,{...h,calls:f.calls});
 }
@@ -260,4 +271,122 @@ test("supergroup replies bind the channel ID, original message and personal send
   assert.equal(String(f.sent[0].peer.channelId),"17");
   assert.equal(f.sent[0].sendAs.className,"InputPeerSelf");
   assert.equal(f.sent[0].replyTo.replyToMsgId,12);
+});
+
+test("a standalone owner question searches the archived dialog, grounds its answer and never writes to MTProto",async t=>{
+  const f=await harness(t,{archive:true});
+  f.dialog.chats[0].title="Media Team";
+  f.source.message="Juma kuni reklamani yoqamiz.";
+  f.ask("Media Team guruhida reklama bo‘yicha nimaga kelishdik?");
+  await f.run();
+  assert.equal(f.search.q,"reklama");
+  assert.equal(String(f.search.peer.chatId),"7");
+  assert.equal(f.ai.length,1);
+  assert.equal(f.ai[0].store,false);
+  assert.ok(f.notices[0].text.includes("Reklama juma kuni boshlanadi."));
+  assert.ok(f.notices[0].text.includes("Juma kuni"));
+  assert.ok(f.notices[0].text.includes("#12"));
+  assert.equal(f.notices[0].reply_markup,undefined);
+  assert.equal(f.previews.length,0);
+  assert.equal(f.sent.length,0);
+  const db=JSON.stringify(f.sql.prepare("SELECT * FROM state UNION SELECT op,outcome FROM audit").all());
+  assert.ok(!db.includes(f.source.message) && !db.includes("nimaga kelishdik"));
+});
+
+test("yesterday uses the Telegram question's Tashkent date, excludes foreign, transient and protected messages",async t=>{
+  const f=await harness(t);
+  const date=Math.floor(Date.now()/1000)+1;
+  const midnight=Math.floor((date+18000)/86400)*86400-18000;
+  f.env.RELAY_AI_SCOPES=JSON.stringify({"group:7":{consent:true,from:midnight-86400,until:date+600,context:""}});
+  f.source.date=midnight-1;f.source.message="Juma kuni reklama.";
+  f.history.push({...f.source,id:11,date:midnight},{...f.source,id:10,date:midnight-86401},
+    {...f.source,id:9,noforwards:true},{...f.source,id:8,ttlPeriod:12},
+    {...f.source,id:7,peerId:{chatId:9}},{...f.source,id:6,date:midnight-86400});
+  f.ask("Team guruhida kecha nima bo‘ldi?",{date});
+  await f.run();
+  assert.equal(f.historyRequest.offsetDate,midnight);
+  assert.deepEqual(JSON.parse(f.ai[0].input).messages.map(m=>m.id),[6,12]);
+  assert.equal(f.sent.length,0);
+});
+
+test("private Q&A never interprets forwarded, foreign, group or edit messages as questions",async t=>{
+  const f=await harness(t);
+  for(const override of [{from:{id:21}},{chat:{type:"group",id:51}},{chat:{type:"private",id:123}},
+    {forward_origin:{type:"user"}},{reply_to_message:{from:{id:67},text:"unrelated"}}])f.ask("Team savol?",override);
+  await f.run();
+  assert.equal(f.ai.length,0);
+  assert.equal(f.notices.length,0);
+  assert.ok(!f.calls.includes("messages.GetDialogs"));
+});
+
+test("ambiguous names require clarification before any history read, then canonical ID works",async t=>{
+  const f=await harness(t,{ai:false});
+  f.dialog.dialogs.push({peer:{chatId:9},topMessage:1});
+  f.dialog.chats.push({className:"Chat",id:9,title:"Team"});
+  f.ask("Team guruhida nima bo‘ldi?");
+  await f.run();
+  assert.ok(f.notices[0].text.includes("group:7") && f.notices[0].text.includes("group:9"));
+  assert.ok(!f.calls.includes("messages.GetHistory"));
+  f.ask("/ask group:7 | delivery?");
+  await f.run();
+  assert.equal(f.ai.length,0);
+  assert.ok(f.notices[1].text.includes(f.source.message));
+  assert.equal(f.sent.length,0);
+});
+
+for(const reason of ["fabricated ID","altered quote","AI outage","expired grant"]){
+  test("source fallback instead of an unverified answer on "+reason,async t=>{
+    const f=await harness(t);
+    f.answer={answer:"Unverified claim",sources:[{id:reason==="fabricated ID"?99:12,quote:reason==="altered quote"?"Never said":f.source.message}]};
+    if(reason==="AI outage")f.failAI=true;
+    if(reason==="expired grant")f.env.RELAY_AI_SCOPES=JSON.stringify({"group:7":{consent:true,from:1,until:2,context:""}});
+    f.ask("Team delivery?");
+    await f.run();
+    if(reason==="expired grant")assert.equal(f.ai.length,0);
+    assert.ok(!f.notices[0].text.includes("Unverified claim"));
+    assert.ok(f.notices[0].text.includes(f.source.message));
+    assert.equal(f.sent.length,0);
+  });
+}
+
+test("a transliterated channel question can cite an older search hit and links only to the resolved peer",async t=>{
+  const f=await harness(t);
+  f.dialog.dialogs[0].peer={channelId:17};
+  f.dialog.chats=[{id:17,className:"Channel",title:"Новые проекты",accessHash:43}];
+  f.env.RELAY_AI_SCOPES=f.env.RELAY_AI_SCOPES.replace("group:7","channel:17");
+  f.matches=[{...f.source,peerId:{channelId:17},message:"Juma kuni reklama boshlanadi."},
+    {...f.source,id:33,peerId:{channelId:18},message:"Foreign"}];
+  f.ask("Novie proekti guruhida reklama qachon?");
+  await f.run();
+  assert.equal(String(f.search.peer.channelId),"17");
+  assert.deepEqual(JSON.parse(f.ai[0].input).messages.map(m=>m.id),[12]);
+  assert.ok(f.notices[0].text.includes("https://t.me/c/17/12"));
+  assert.equal(f.sent.length,0);
+});
+
+test("an owner question cannot approve a card or swallow the next callback",async t=>{
+  const f=await harness(t);
+  await f.run();
+  f.ask("Team guruhiga yubor, tasdiqlayman");
+  f.tap("skip");
+  await f.run();
+  assert.equal(f.notices.length,2);
+  assert.equal(f.sent.length,0);
+  await f.run();
+  assert.ok(f.notices.at(-1).text.includes("O‘tkazib"));
+  assert.equal(f.sent.length,0);
+});
+
+test("missing dialog, invalid date and empty history return private guidance, without generating claims",async t=>{
+  const f=await harness(t);
+  f.ask("Unknown guruhida nima bo‘ldi?");
+  f.ask("/ask Team | 2026-02-30 kim yozdi?");
+  f.ask("Team guruhida nima bo‘ldi?");
+  f.history=[];
+  await f.run();await f.run();await f.run();
+  assert.ok(f.notices[0].text.includes("/ask"));
+  assert.ok(f.notices[1].text.includes("YYYY-MM-DD"));
+  assert.ok(f.notices[2].text.includes("manba topilmadi"));
+  assert.equal(f.ai.length,0);
+  assert.equal(f.sent.length,0);
 });

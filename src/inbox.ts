@@ -127,11 +127,11 @@ export async function runInbox(s:Store,signal:AbortSignal,session=withSession){
     await s.stmt("DELETE FROM state WHERE key GLOB ? AND json_extract(value,'$.expires')<=?",prefix+"card:*",now).run();
     return await session(s.env,async invoke=>{
       const me=await identity(invoke);
-      const c={store:s,invoke,owner:me.id,signal,prefix,check};
+      const c={store:s,invoke,owner:me.id,signal,prefix,check,since:cfg.since};
       const updates=await poll(c);
       if(updates)return {updates};
       return {updates,...await scan(c,cfg,me.aliases)};
-    });
+    },15500);
   }finally{
     lifetime.abort();
     await s.stmt("DELETE FROM state WHERE key=? AND value=?",lease,until).run();
