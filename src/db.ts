@@ -1,7 +1,12 @@
 import {Fault} from "./policy.ts";
 import {sessionDc,sessionFingerprint,type Secrets} from "./telegram.ts";
 import {unseal} from "./vault.ts";
-export type Env=Secrets & {DB:any,RELAY_VAULT_KEY?:string,RELAY_OWNER_EMAIL?:string,RELAY_SITE_ORIGIN?:string};
+export type Env=Secrets & {
+  RELAY_BOT_TOKEN?:string, RELAY_WORK_TERMS?:string, RELAY_AI_SCOPES?:string,
+  RELAY_CHANNEL_ID?:string, RELAY_CHANNEL_BRIEF?:string, RELAY_CHANNEL_HOUR?:string,
+  RELAY_CHANNEL_DAYS?:string, RELAY_IMAGE_MODEL?:string, RELAY_AUTO_PHOTO?:string, PEXELS_API_KEY?:string,
+  OPENAI_API_KEY?:string, RELAY_AI_MODEL?:string,
+  DB:any,RELAY_VAULT_KEY?:string,RELAY_OWNER_EMAIL?:string,RELAY_SITE_ORIGIN?:string};
 export class Store {
   env:Env; db:any; digest:Promise<string>;
   constructor(env:Env){this.env=env;this.db=env.DB;this.digest=sessionFingerprint(env);}

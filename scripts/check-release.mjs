@@ -8,7 +8,9 @@ const allowed = new Set([
   "scripts/validate-artifact.mjs", "src/access.ts", "src/db.ts", "src/index.ts",
   "src/policy.ts", "src/qr.ts", "src/security.ts", "src/shims.ts", "src/socket.ts",
   "src/telegram.ts", "src/transport.ts", "src/ui.ts", "src/vault.ts", "src/worker.ts",
-  "test/entry.ts", "test/transport.test.mjs", "test/worker.test.mjs"
+  "src/channel.ts", "src/channel-media.ts", "src/bot.ts",
+  "src/questions.ts", "src/approvals.ts", "src/inbox.ts", "src/inbox-telegram.ts", "src/triage.ts",
+  "test/channel.test.mjs", "test/fixture.mjs", "test/inbox.test.mjs", "test/entry.ts", "test/transport.test.mjs", "test/worker.test.mjs"
 ]);
 const patterns = [
   /(?:appgprj_|oaiapp_)[0-9a-f]{16,}/i,
