@@ -29,7 +29,7 @@ Agentga GitHub kodini o‘qish, Node.js 24 bilan test ishlatish va sizning nomin
 | telegram_search_messages | Bitta ruxsatli chat ichida matn qidirish |
 | telegram_inbox_tick | Botdagi savol va tasdiqlarni olish yoki yangi xabarlarning navbatdagi qismini tekshirish |
 
-Agentga istalgan manzilga matn jo‘natadigan MCP vositasi berilmaydi. Faqat yoqilgan yordamchi botda tasdiqlangan matnni asl xabarga javob sifatida yubora oladi. Telegram sessiyasining o‘zi akkauntga kirish kaliti hisoblanadi. Relay o‘qish chegarasini serverda qo‘llaydi. AI’ga qaytarilgan xabar matni o‘sha AI suhbati kontekstiga kiradi. Chat nomlari va xabarlar ishonchsiz tashqi ma’lumot sifatida belgilangan.
+Agentga istalgan manzilga matn jo‘natadigan MCP vositasi berilmaydi. Yordamchi faqat botda tasdiqlangan matnni asl xabarga javob sifatida yuboradi. Kanal rejimi alohida sozlanganda, bot siz tasdiqlagan postni bitta belgilangan kanalga joylay oladi. Telegram sessiyasining o‘zi akkauntga kirish kaliti hisoblanadi. Relay o‘qish chegarasini serverda qo‘llaydi. AI’ga qaytarilgan xabar matni o‘sha AI suhbati kontekstiga kiradi. Chat nomlari va xabarlar ishonchsiz tashqi ma’lumot sifatida belgilangan.
 
 ## Shaxsiy yordamchi
 
@@ -52,6 +52,26 @@ Yordamchi yoqilgach, botning shaxsiy chatiga yangi matnli xabar yozing. Guruhga 
 **Ishlash vaqti.** Tekshiruv va tugma bosish natijasi navbatdagi `telegram_inbox_tick` chaqiruvida ishlanadi. Avtomatik ishlashi uchun alohida davriy ish kerak. Ishga tushirish yoki GitHub’ga kod joylash jadvalni yaratmaydi. Xabar ko‘p bo‘lsa kechikish mumkin. Avvalgi xabarga keyin kiritilgan tahrir alohida yangi voqea sifatida kuzatilmaydi.
 
 **Maxfiylik.** Botga yuborilgan nusxalar shaxsiy bot chatida qoladi. Ruxsatli AI tahlili yoqilsa, belgilangan vaqt oralig‘idagi suhbat matnlari va shu chat uchun faktlar OpenAI API’ga yuboriladi. AI ruxsati bo‘lmagan chatga yordamchining mahalliy qoidalari qo‘llanadi. Bu tanlov MCP orqali o‘zingiz alohida so‘ragan o‘qishlarga taalluqli emas.
+
+## Kanal muharriri
+
+Shaxsiy botdagi kanal rejimi uchun avval kanal va tahririyat brifini [AGENTS.md](AGENTS.md) bo‘yicha sozlang. Botga kanalga post joylash huquqini bering. Brifda auditoriya, til, ohang, asosiy mavzular, tekshirilgan faktlar va ishlatilmasligi kerak bo‘lgan iboralarni yozing. Shaxsiy yozishmalar avtomatik ravishda postga aylantirilmaydi.
+
+| Shaxsiy botga yozing | Natija |
+| --- | --- |
+| `/channel` | Tanlangan kanal va yordam |
+| `/ideas` | Uchta g‘oya. Har birini alohida ochish mumkin |
+| `/ideas mijoz savollari` | Berilgan mavzuda uchta taklif |
+| `/post Yangi mijozlar uchun qo‘llanma` | Bitta tayyor qoralama |
+
+Bot keyingi takliflar uchun oxirgi 21 ta g‘oyaning sarlavhasini eslab qoladi. Jadval sozlansa, belgilangan kunlari Toshkent vaqti bilan tanlangan soatdan keyin uchta taklif keladi. Jadval kanalga avtomatik nashr qilmaydi.
+
+1. G‘oyani tanlang. **Manba topish** orqali internetdagi materiallar asosida havolali versiya so‘rang. Muhim faktlar va havolalarni tekshiring.
+2. **Rasm izlash** yoki **Video izlash** bilan Pexels’dan material tanlang. Muallif va havola alohida keladi. Media bo‘yicha foydalanish shartlarini tekshiring. **AI rasm yaratish** yangi muqova tayyorlaydi. Qidiruv va generatsiya keyingi tekshiruvlarda yakunlanishi mumkin.
+3. **Tahrirlash / fayl qo‘shish** orqali matnni almashtiring yoki o‘z rasmingiz, video yoki hujjatingizni reply qilib yuboring. Bitta postga bitta fayl va 1 024 belgigacha matn qo‘shiladi. Fayl izohsiz bo‘lsa mavjud matn saqlanadi.
+4. Yakuniy matn, media va kanal nomini tekshiring. Faqat **Tasdiqlab joylash** tugmasi postni chiqaradi. Tahrirdan keyin avvalgi tugmalar ishlamaydi. **Bekor qilish** joriy qoralamani yopadi. Tasdiqlash muddati 24 soat.
+
+**Xarajat va maxfiylik.** Post tayyorlash uchun OpenAI API ishlatiladi. Izlash va rasm generatsiyasi qo‘shimcha xarajat keltirishi mumkin. Web qidiruv uchun qoralama va mavzu, rasm generatsiyasi uchun vizual tavsif, Pexels uchun qidiruv iborasi uzatiladi. Brifga yoki postga maxfiy ma’lumot kiritmang.
 
 ## Saqlash va uzish
 

@@ -36,9 +36,9 @@ export function scopeFor(env:Env,chat:string) {
   }catch{}
 }
 
-export async function structured(env:Env,signal:AbortSignal,name:string,schema:object,instructions:string,input:object){
+export async function structured(env:Env,signal:AbortSignal,name:string,schema:object,instructions:string,input:object,timeout=5500){
     const response=await fetch("https://api.openai.com/v1/responses",{
-      method:"POST",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(5500)]),
+      method:"POST",redirect:"error",signal:AbortSignal.any([signal,AbortSignal.timeout(timeout)]),
       headers:{"Content-Type":"application/json",Authorization:"Bearer "+env.OPENAI_API_KEY},
       body:JSON.stringify({model:env.RELAY_AI_MODEL,store:false,max_output_tokens:1800,
         instructions,input:JSON.stringify(input),text:{format:{type:"json_schema",name,strict:true,schema}}})

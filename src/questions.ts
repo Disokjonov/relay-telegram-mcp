@@ -7,7 +7,7 @@ type Dialog={chat_id:string; title:string; ref:string};
 type Message={id:number; date:number; text:string; author:string; replyTo:number};
 type Window={from:number; until:number};
 type Citation={id:number; quote:string};
-const help="Chat nomi bilan savol yozing. Masalan, «Marketing guruhida kecha reklama bo‘yicha nimaga kelishdik?»\n\nAniq tanlash uchun /ask Chat nomi | savol yoki /ask group:123 | savol shaklidan foydalaning. Bir safar bitta chatni ko‘rsatish mumkin.";
+const help="Chat nomi bilan savol yozing. Masalan, «Marketing guruhida kecha reklama bo‘yicha nimaga kelishdik?»\n\nAniq tanlash uchun /ask Chat nomi | savol yoki /ask group:123 | savol shaklidan foydalaning. Bir safar bitta chatni ko‘rsatish mumkin.\n\nKanal uchun /channel, /ideas yoki /post mavzu yozing.";
 const display=(text:string,n:number)=>text.replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/gu," ").slice(0,n).replace(/[\ud800-\udbff]$/u,"").trim();
 
 // Local title lookup keeps the dialog list out of the model. Also match

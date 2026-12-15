@@ -4,6 +4,7 @@ import {dispatchRead,withSession} from "./telegram.ts";
 import {seal,unseal} from "./vault.ts";
 import {offer,poll,type Context} from "./approvals.ts";
 import {identity,readBatch,type Dialog} from "./inbox-telegram.ts";
+import {channelTick} from "./channel.ts";
 import {decide} from "./triage.ts";
 
 type Config={revision:string; fp:string; bot:string; generation:string; since:number};
@@ -130,6 +131,7 @@ export async function runInbox(s:Store,signal:AbortSignal,session=withSession){
       const c={store:s,invoke,owner:me.id,signal,prefix,check,since:cfg.since};
       const updates=await poll(c);
       if(updates)return {updates};
+      if(await channelTick(c))return {updates,editor:true};
       return {updates,...await scan(c,cfg,me.aliases)};
     },15500);
   }finally{

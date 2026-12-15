@@ -1,3 +1,5 @@
+import {bot,botId,notify,privateOwner} from "./bot.ts";
+import {channelAction} from "./channel.ts";
 import {answerQuestion} from "./questions.ts";
 import type {Store} from "./db.ts";
 import {seal,unseal} from "./vault.ts";
@@ -7,24 +9,6 @@ import {sendApproved,unchanged,type Invoke} from "./inbox-telegram.ts";
 export type Context={since:number; store:Store; invoke:Invoke; owner:string; prefix:string; signal:AbortSignal; check:()=>Promise<void>};
 type Card={source:Source; decision:Decision; nonce:string; expires:number; version:number;
   preview:number; prompt:number; text:string};
-const privateOwner=(c:Context,m:any)=>m?.chat?.type==="private" && String(m.chat.id)===c.owner;
-const botId=(c:Context)=>c.store.env.RELAY_BOT_TOKEN!.split(":")[0];
-
-async function bot(c:Context,method:string,body:object){
-  await c.check();
-  const r=await fetch("https://api.telegram.org/bot"+c.store.env.RELAY_BOT_TOKEN+"/"+method,{
-    method:"POST",redirect:"error",headers:{"Content-Type":"application/json"},signal:c.signal,body:JSON.stringify(body)
-  });
-  if(!r.ok)throw Error("Bot unavailable");
-  const data:any=await r.json();
-  if(!data.ok)throw Error("Bot unavailable");
-  return data.result;
-}
-async function notify(c:Context,text:string,extra:object={}){
-  const m=await bot(c,"sendMessage",{chat_id:c.owner,text,protect_content:true,link_preview_options:{is_disabled:true},...extra});
-  if(!privateOwner(c,m) || !Number.isInteger(m.message_id) || m.text!==text)throw Error("Preview mismatch");
-  return m.message_id as number;
-}
 const clean=(s:string)=>s.replace(/[\r\n\u202a-\u202e\u2066-\u2069]/gu," ").slice(0,160);
 async function preview(c:Context,id:string,card:Card){
   const {source:s,decision:d,version:v}=card;
@@ -72,11 +56,14 @@ export async function offer(c:Context,s:Source,d:Decision){
 async function handle(c:Context,u:any){
   const cb=u.callback_query,m=cb?.message ?? u.message;
   if(!privateOwner(c,m) || String((cb || m).from?.id)!==c.owner)return;
+  if(!cb && (m.forward_origin || m.via_bot || m.is_automatic_forward))return;
+  if(cb && String(m.from?.id)!==botId(c))return;
+  if(!cb && m.reply_to_message && String(m.reply_to_message.from?.id)!==botId(c))return;
+  if(await channelAction(c,cb,m))return "channel";
   // A standalone owner question has no transition into the approval flow.
   // Replies to editing prompts must keep their existing version/ID checks.
   if(!cb && !m.reply_to_message){
-    if(!m.text?.trim() || m.forward_origin || m.via_bot || m.is_automatic_forward ||
-      !Number.isSafeInteger(m.date) || m.date<c.since)return;
+    if(!m.text?.trim() || !Number.isSafeInteger(m.date) || m.date<c.since)return;
     let answer:string;
     try{answer=await answerQuestion(c,m.text.trim(),m.date);}
     catch{
@@ -86,8 +73,6 @@ async function handle(c:Context,u:any){
     await notify(c,answer,{reply_parameters:{message_id:m.message_id,allow_sending_without_reply:true}});
     return "question";
   }
-  if(cb && String(m.from?.id)!==botId(c))return;
-  if(!cb && String(m.reply_to_message?.from?.id)!==botId(c))return;
   const match=cb?/^(send|edit|skip)\.([a-f0-9]{32})\.(\d+)$/.exec(cb.data):
     /^(reply)\.([a-f0-9]{32})\.(\d+)$/.exec(m.reply_to_message?.text?.split("\n").at(-1));
   if(!match)return;
@@ -157,13 +142,14 @@ export async function poll(c:Context){
     if(!Number.isSafeInteger(u.update_id) || u.update_id<offset)continue;
     // Reserve a fresh request budget for expensive lookups. Unprocessed
     // updates stay on Telegram until we acknowledge their specific offsets.
+    if(handled && u.callback_query?.data?.startsWith("pub."))break;
     if(handled && u.message?.text && !u.message.reply_to_message &&
       privateOwner(c,u.message) && String(u.message.from?.id)===c.owner)break;
     const outcome=await handle(c,u);
     await c.check();
     await c.store.set(key,JSON.stringify({offset:u.update_id+1,at:Date.now()})).run();
     handled++;
-    if(outcome==="question")break;
+    if(outcome==="question" || outcome==="channel")break;
   }
   return handled;
 }
